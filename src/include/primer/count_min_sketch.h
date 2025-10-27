@@ -14,17 +14,18 @@
 
 #include <cstdint>
 #include <functional>
+#include <mutex>
+#include <queue>
 #include <utility>
 #include <vector>
-
 #include "common/util/hash_util.h"
-
 namespace bustub {
 
 template <typename KeyType>
 class CountMinSketch {
  public:
   /** @brief Constructs a count-min sketch with specified dimensions
+   *g构建二维数组的向量最小草图
    * @param width Number of buckets
    * @param depth Number of hash functions
    */
@@ -50,6 +51,7 @@ class CountMinSketch {
    *
    * @param item The item to look up
    * @return The estimated count
+   * 就是对着一项求很多遍哈希值然后每行找到对应序列后取最小值
    */
   auto Count(const KeyType &item) const -> uint32_t;
 
@@ -57,6 +59,7 @@ class CountMinSketch {
    * @brief Resets the sketch to initial empty state
    *
    * @note Clears the sketch matrix, item set, and top-k min-heap
+   * clear 就是把二维数组全部清零,把堆清空
    */
   void Clear();
 
@@ -66,6 +69,7 @@ class CountMinSketch {
    *
    * @param other The other CountMinSketch to merge with.
    * @throws std::invalid_argument if the sketches' dimensions are incompatible.
+   * 如何长宽相同，把对应位置相加
    */
   void Merge(const CountMinSketch<KeyType> &other);
 
@@ -75,6 +79,7 @@ class CountMinSketch {
    * @param k Number of top items to return (will be capped at initial k)
    * @param candidates List of candidate items to consider for top k
    * @return Vector of (item, count) pairs in descending count order
+   * 算完count后放入最大堆然后取前k个 candidates表是所有item的列表
    */
   auto TopK(uint16_t k, const std::vector<KeyType> &candidates) -> std::vector<std::pair<KeyType, uint32_t>>;
 
@@ -101,7 +106,17 @@ class CountMinSketch {
       return bustub::HashUtil::CombineHashes(h1, h2) % width_;
     };
   }
-
+  struct PairSecondLess {
+    auto operator()(const std::pair<KeyType, uint32_t> &a, const std::pair<KeyType, uint32_t> &b) const {
+      return a.second > b.second;  // 比较 pair 的 second 成员
+    }
+  };
+  std::priority_queue<std::pair<KeyType, uint32_t>, std::vector<std::pair<KeyType, uint32_t>>, PairSecondLess>
+      topk_min_heap_;
+  // 二维计数器矩阵
+  std::vector<std::vector<uint32_t>> counters_;
+  mutable std::vector<std::mutex> row_mutexes_;
+  std::mutex topk_mutex_;
   /** @todo (student) can add their data structures that support count-min sketch operations */
 };
 
